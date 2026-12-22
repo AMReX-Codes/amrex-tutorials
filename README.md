@@ -83,6 +83,8 @@ complete code to copy as the starting point of an application.
 | [CheckpointRestart](Base/CheckpointRestart) | ★★ | Checkpoint, restart, and reading plotfiles back |
 | [Reductions](Base/Reductions) | ★★ | `ReduceOps`, `ParReduce`, `Reducer`, MultiFab norms, MPI reductions |
 | [GpuContainers](Base/GpuContainers) | ★★ | Device/pinned vectors, async copies, prefix sums, random numbers, arenas |
+| [DeferredSyncRegion](Base/DeferredSyncRegion) | ★★ | Fewer waits of the CPU for the GPU with `Gpu::DeferredSyncRegion` |
+| [ArenaNanOnFree](Base/ArenaNanOnFree) | ★★ | Find GPU kernels that use freed memory with `amrex.arena_nan_on_free` |
 | [LoadBalance](Base/LoadBalance) | ★★ | `DistributionMapping` from measured costs: knapsack and space-filling curve |
 | [Parser](Base/Parser) | ★★ | Functions defined at runtime and evaluated in GPU kernels |
 | [CompileTimeOptions](Base/CompileTimeOptions) | ★★★ | Specialized kernels from runtime options |

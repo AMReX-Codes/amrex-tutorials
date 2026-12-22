@@ -620,6 +620,120 @@ Run:
    cd build/Base/GpuContainers
    ./GpuContainers inputs
 
+.. _base-deferredsyncregion:
+
+DeferredSyncRegion
+------------------
+
+:Level: ★★
+:Source: `Base/DeferredSyncRegion <https://github.com/AMReX-Codes/amrex-tutorials/tree/main/Base/DeferredSyncRegion>`__
+:Key APIs: ``Gpu::DeferredSyncRegion``, ``MFIter``, ``FillBoundary``,
+           ``MultiFab::max``, ``BL_PROFILE``
+
+Makes the CPU wait less often for the GPU. By default, the host waits for
+the GPU at the end of every ``MFIter`` loop, although the next thing it does
+is usually to launch more kernels. In the scope of a
+``Gpu::DeferredSyncRegion``, the GPU still runs the loops in program order,
+and the host waits once, at the end of the scope. The program solves the
+heat equation and compares the result to the exact solution of the scheme.
+
+Declare the region at the top of a function; the rest of the function is
+written as usual:
+
+.. literalinclude:: ../../Base/DeferredSyncRegion/main.cpp
+   :language: cpp
+   :start-at: // One explicit step
+   :end-before: int main
+
+Regions nest, and only the outermost one waits at its end. With another
+region around the time loop, ``advance`` does not wait after each step:
+
+.. literalinclude:: ../../Base/DeferredSyncRegion/main.cpp
+   :language: cpp
+   :start-at: // The region in advance is nested
+   :end-at: } // The host waits here
+   :dedent:
+
+``MFIter`` loops, ``MultiFab`` functions, reductions, and temporary
+``MultiFab``\ s and ``FArrayBox``\ es are safe in a region. Two things need
+care:
+
+* Call ``Gpu::streamSynchronize()`` before reading GPU results on the host,
+  e.g. after ``Gpu::copyAsync``, or passing them to a library that uses its
+  own GPU stream.
+* A temporary ``Gpu::DeviceVector`` is freed at once, while kernels may
+  still be using it. Use ``Gpu::AsyncVector``, or allocate from
+  ``The_Async_Arena()``. Run once with ``amrex.arena_nan_on_free=1`` to find
+  such temporaries (:ref:`base-arenananonfree`).
+
+How much time a region saves depends on the application, so measure it. The
+waits cost the most when the kernels are short. On CPU, the region has no
+effect.
+
+Run:
+
+.. code-block:: console
+
+   cmake --build build --target Base_DeferredSyncRegion -j 8
+   cd build/Base/DeferredSyncRegion
+   mpiexec -n 2 ./DeferredSyncRegion inputs
+
+.. _base-arenananonfree:
+
+ArenaNanOnFree
+--------------
+
+:Level: ★★
+:Source: `Base/ArenaNanOnFree <https://github.com/AMReX-Codes/amrex-tutorials/tree/main/Base/ArenaNanOnFree>`__
+:Key APIs: ``amrex.arena_nan_on_free``, ``The_Async_Arena``, ``The_Arena``,
+           ``FArrayBox``, ``MultiFab::contains_nan``
+
+Finds GPU kernels that use memory after it has been freed. Kernels are
+asynchronous on GPU, so a temporary can go out of scope while they are still
+using it. The results then change from run to run, or are right by luck.
+With the runtime parameter ``amrex.arena_nan_on_free=1``, AMReX overwrites
+memory when it is freed. Floating-point numbers in it read as NaN, so the
+bug shows up as NaNs in the results. No change to the code is needed.
+
+The program solves the heat equation with the fluxes of each box in
+temporary ``FArrayBox``\ es. They come from ``The_Async_Arena()``, which
+keeps freed memory until the kernels using it are done:
+
+.. literalinclude:: ../../Base/ArenaNanOnFree/main.cpp
+   :language: cpp
+   :start-at: // One explicit step
+   :end-before: int main
+
+With ``use_async_arena=0`` they come from ``The_Arena()`` instead, a common
+bug. In a GPU build, the error is then different in every run, and with the
+option on, the first step gives NaNs:
+
+.. code-block:: console
+
+   $ ./ArenaNanOnFree inputs use_async_arena=0 amrex.arena_nan_on_free=0
+   Max error: 0.06777079043
+   FAILED
+   $ ./ArenaNanOnFree inputs use_async_arena=0 amrex.arena_nan_on_free=1
+   Step 1: phi contains NaN
+   FAILED
+
+To find the bug in your own code, call ``mf.contains_nan(0, mf.nComp())`` on
+the results of each function until you find the one that makes the first
+NaN, and look there for temporaries destroyed while kernels may still be
+using them. This form checks the valid cells only: with the option on, ghost
+cells that have not been filled yet can hold NaN in correct code. The option can also be turned on with the environment variable
+``AMREX_ARENA_NAN_ON_FREE=1``, e.g. for a whole test suite. It makes runs
+slower, and since the bug depends on timing, a run without NaNs does not
+prove that the code is correct.
+
+Run, in a GPU build:
+
+.. code-block:: console
+
+   cmake --build build --target Base_ArenaNanOnFree -j 8
+   cd build/Base/ArenaNanOnFree
+   ./ArenaNanOnFree inputs
+
 .. _base-loadbalance:
 
 LoadBalance

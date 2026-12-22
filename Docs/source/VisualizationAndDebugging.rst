@@ -185,6 +185,10 @@ helps locate it. Both slow the code down, so use them for debugging only
 and remove the extra synchronizations afterwards. ``compute-sanitizer``
 (CUDA) finds out-of-bounds and race errors in device code.
 
+If GPU results change from run to run, a kernel may be using memory that
+has already been freed. Run with ``amrex.arena_nan_on_free=1`` to turn such
+errors into NaNs; see :ref:`base-arenananonfree`.
+
 .. _profiling:
 
 Profiling with TinyProfiler
