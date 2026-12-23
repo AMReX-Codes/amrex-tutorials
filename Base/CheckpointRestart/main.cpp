@@ -90,6 +90,9 @@ void Advance (amrex::MultiFab& phi, amrex::Geometry const& geom, int& step, Real
             WriteCheckpoint(name, step, time, phi);
         }
     }
+
+    // phi_new is freed on return while the last kernel may still be running.
+    amrex::Gpu::streamSynchronize();
 }
 
 }
