@@ -102,7 +102,9 @@ MultiCompNodeLap::Fsmooth (int amrlev, int mglev, MultiFab& sol, MultiFab const&
 {
     // Jacobi with the diagonal blocks D = C * diag(lap):
     //     sol += omega * D^{-1} (rhs - L(sol))
-    MultiFab Lsol(sol.boxArray(), sol.DistributionMap(), m_ncomp, 0);
+    // The_Async_Arena delays the actual free of Lsol until the kernel is done.
+    MultiFab Lsol(sol.boxArray(), sol.DistributionMap(), m_ncomp, 0,
+                  MFInfo().SetArena(The_Async_Arena()));
     Fapply(amrlev, mglev, Lsol, sol);
 
     int const ncomp = m_ncomp;
@@ -146,7 +148,8 @@ MultiCompNodeLap::restriction (int amrlev, int cmglev, MultiFab& crse, MultiFab&
     bool const need_parallel_copy = !amrex::isMFIterSafe(crse, fine);
     MultiFab cfine;
     if (need_parallel_copy) {
-        cfine.define(amrex::coarsen(fine.boxArray(), 2), fine.DistributionMap(), m_ncomp, 0);
+        cfine.define(amrex::coarsen(fine.boxArray(), 2), fine.DistributionMap(), m_ncomp, 0,
+                     MFInfo().SetArena(The_Async_Arena()));
     }
     MultiFab& cmf = need_parallel_copy ? cfine : crse;
 
@@ -189,7 +192,9 @@ MultiCompNodeLap::interpolation (int amrlev, int fmglev, MultiFab& fine, MultiFa
     bool const need_parallel_copy = !amrex::isMFIterSafe(crse, fine);
     MultiFab cfine;
     if (need_parallel_copy) {
-        cfine.define(amrex::coarsen(fine.boxArray(), 2), fine.DistributionMap(), m_ncomp, 0);
+        // The kernel below may still be running when cfine is freed on return.
+        cfine.define(amrex::coarsen(fine.boxArray(), 2), fine.DistributionMap(), m_ncomp, 0,
+                     MFInfo().SetArena(The_Async_Arena()));
         cfine.ParallelCopy(crse);
     }
     MultiFab const& cmf = need_parallel_copy ? cfine : crse;

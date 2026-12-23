@@ -260,7 +260,10 @@ IncFlow::ErrorEst (int lev, TagBoxArray& tags, Real time, int /*ngrow*/)
 void
 IncFlow::ComputeVorticity (int lev, Real time, MultiFab& vort)
 {
-    MultiFab vel(vort.boxArray(), vort.DistributionMap(), AMREX_SPACEDIM, 1);
+    // The kernel below may still be running when vel is freed on return.
+    // The_Async_Arena delays the actual free until it is done.
+    MultiFab vel(vort.boxArray(), vort.DistributionMap(), AMREX_SPACEDIM, 1,
+                 MFInfo().SetArena(The_Async_Arena()));
     FillPatch(lev, time, vel);
 
     auto const dxinv = Geom(lev).InvCellSizeArray();
